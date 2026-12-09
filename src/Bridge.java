@@ -1,16 +1,16 @@
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 
-final class Bridge {
+class Bridge {
     static final int CAPACITY = 5;
     static final double FOLLOW_GAP = 1.0;
     static final int MAX_CARS_PER_TURN = 5;
     static final int MAX_TRUCKS_PER_TURN = 1;
 
-    private final Clock clock;
+    protected final Clock clock;
     private final boolean useTurnLimit;
-    private final ReentrantLock lock = new ReentrantLock();
-    private final Condition changed = lock.newCondition();
+    protected final ReentrantLock lock;
+    protected final Condition changed;
     private final int[] waiting = new int[Direction.values().length];
     private Direction current;
     private int onBridge;
@@ -22,8 +22,20 @@ final class Bridge {
     private double busyTotal;
 
     Bridge(Clock clock, boolean useTurnLimit) {
+        this(clock, useTurnLimit, false);
+    }
+
+    protected Bridge(Clock clock, boolean useTurnLimit, boolean fairLock) {
         this.clock = clock;
         this.useTurnLimit = useTurnLimit;
+        this.lock = new ReentrantLock(fairLock);
+        this.changed = lock.newCondition();
+    }
+
+    // Chamar DEPOIS de enter(), antes de dormir durante a travessia.
+    // Nas partes 1 a 3 o tempo original do veiculo nao muda.
+    double crossingTime(Vehicle vehicle, double originalTime) {
+        return originalTime;
     }
 
     void enter(Vehicle vehicle) throws InterruptedException {
