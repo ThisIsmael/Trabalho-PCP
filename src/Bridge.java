@@ -1,0 +1,137 @@
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
+
+final class Bridge {
+    static final int CAPACITY = 5;
+    static final double FOLLOW_GAP = 1.0;
+    static final int MAX_CARS_PER_TURN = 5;
+    static final int MAX_TRUCKS_PER_TURN = 1;
+
+    private final Clock clock;
+    private final ReentrantLock lock = new ReentrantLock();
+    private final Condition changed = lock.newCondition();
+    private final int[] waiting = new int[Direction.values().length];
+    private Direction current;
+    private int onBridge;
+    private boolean truckOnBridge;
+    private int carsInTurn;
+    private int trucksInTurn;
+    private double lastEntry;
+    private double busyStart;
+    private double busyTotal;
+
+    Bridge(Clock clock) {
+        this.clock = clock;
+    }
+
+    void enter(Vehicle vehicle) throws InterruptedException {
+        lock.lock();
+        waiting[vehicle.direction.ordinal()]++;
+        boolean entered = false;
+        try {
+            while (!mayEnter(vehicle)) {
+                if (!(vehicle instanceof Truck)
+                        && onBridge > 0
+                        && !truckOnBridge
+                        && onBridge < CAPACITY
+                        && current == vehicle.direction
+                        && !(waiting[vehicle.direction.opposite().ordinal()] > 0 && turnLimitReached())) {
+                    long waitNanos = clock.toNanos(FOLLOW_GAP - (clock.now() - lastEntry));
+                    if (waitNanos > 0) {
+                        changed.awaitNanos(waitNanos);
+                    } else {
+                        changed.await();
+                    }
+                } else {
+                    changed.await();
+                }
+            }
+            waiting[vehicle.direction.ordinal()]--;
+            entered = true;
+
+            double now = clock.now();
+            if (onBridge == 0) {
+                busyStart = now;
+            }
+            if (current != vehicle.direction) {
+                current = vehicle.direction;
+                carsInTurn = 0;
+                trucksInTurn = 0;
+            }
+            onBridge++;
+            if (vehicle instanceof Truck) {
+                truckOnBridge = true;
+                trucksInTurn++;
+            } else {
+                carsInTurn++;
+            }
+            lastEntry = now;
+            vehicle.enterTime = now;
+            System.out.printf("[%6.2f s] %s %d (%s) entrou na ponte%n",
+                    now, vehicle.typeName(), vehicle.id, vehicle.direction);
+        } finally {
+            if (!entered) {
+                waiting[vehicle.direction.ordinal()]--;
+            }
+            lock.unlock();
+        }
+    }
+
+    void exit(Vehicle vehicle) {
+        lock.lock();
+        try {
+            double now = clock.now();
+            vehicle.exitTime = now;
+            System.out.printf("[%6.2f s] %s %d (%s) saiu da ponte%n",
+                    now, vehicle.typeName(), vehicle.id, vehicle.direction);
+            if (vehicle instanceof Truck) {
+                truckOnBridge = false;
+            }
+            if (--onBridge == 0) {
+                busyTotal += now - busyStart;
+            }
+            changed.signalAll();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    double busyTime() {
+        lock.lock();
+        try {
+            return busyTotal;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private boolean turnLimitReached() {
+        return carsInTurn >= MAX_CARS_PER_TURN || trucksInTurn >= MAX_TRUCKS_PER_TURN;
+    }
+
+    private boolean mayEnter(Vehicle vehicle) {
+        if (truckOnBridge) {
+            return false;
+        }
+        Direction d = vehicle.direction;
+        Direction opp = d.opposite();
+
+        if (onBridge == 0) {
+            if (current == null) {
+                return true;
+            }
+            if (current == d) {
+                return !(waiting[opp.ordinal()] > 0 && turnLimitReached());
+            }
+            return waiting[current.ordinal()] == 0 || turnLimitReached();
+        }
+
+        if (vehicle instanceof Truck || onBridge >= CAPACITY || current != d) {
+            return false;
+        }
+        if (waiting[opp.ordinal()] > 0 && turnLimitReached()) {
+            return false;
+        }
+        return clock.now() - lastEntry >= FOLLOW_GAP;
+    }
+}
