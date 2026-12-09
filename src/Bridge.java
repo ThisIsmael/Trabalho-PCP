@@ -8,6 +8,7 @@ final class Bridge {
     static final int MAX_TRUCKS_PER_TURN = 1;
 
     private final Clock clock;
+    private final boolean useTurnLimit;
     private final ReentrantLock lock = new ReentrantLock();
     private final Condition changed = lock.newCondition();
     private final int[] waiting = new int[Direction.values().length];
@@ -20,8 +21,9 @@ final class Bridge {
     private double busyStart;
     private double busyTotal;
 
-    Bridge(Clock clock) {
+    Bridge(Clock clock, boolean useTurnLimit) {
         this.clock = clock;
+        this.useTurnLimit = useTurnLimit;
     }
 
     void enter(Vehicle vehicle) throws InterruptedException {
@@ -106,6 +108,9 @@ final class Bridge {
     }
 
     private boolean turnLimitReached() {
+        if (!useTurnLimit) {
+            return false;
+        }
         return carsInTurn >= MAX_CARS_PER_TURN || trucksInTurn >= MAX_TRUCKS_PER_TURN;
     }
 
