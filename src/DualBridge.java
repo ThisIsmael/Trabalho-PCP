@@ -79,6 +79,7 @@ final class DualBridge extends Bridge {
         ArrayDeque<Ticket> queue = queues.get(vehicle.direction);
         Ticket ticket = new Ticket(vehicle, sequence++);
         boolean entered = false;
+        boolean loggedWait = false;
         try {
             queue.addLast(ticket);
             changed.signalAll();
@@ -91,6 +92,11 @@ final class DualBridge extends Bridge {
                     entered = true;
                     changed.signalAll();
                     return;
+                }
+                if (!loggedWait) {
+                    System.out.printf("[%6.2f s] %s %d (%s) aguardando na fila%n",
+                            now, vehicle.typeName(), vehicle.id, vehicle.direction);
+                    loggedWait = true;
                 }
                 // Acordar tambem quando Ts/Ts' vencer, mesmo sem uma saida.
                 double delay = nextGap(now);

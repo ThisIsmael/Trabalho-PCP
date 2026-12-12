@@ -42,8 +42,14 @@ class Bridge {
         lock.lock();
         waiting[vehicle.direction.ordinal()]++;
         boolean entered = false;
+        boolean loggedWait = false;
         try {
             while (!mayEnter(vehicle)) {
+                if (!loggedWait) {
+                    System.out.printf("[%6.2f s] %s %d (%s) aguardando na fila%n",
+                            clock.now(), vehicle.typeName(), vehicle.id, vehicle.direction);
+                    loggedWait = true;
+                }
                 if (!(vehicle instanceof Truck)
                         && onBridge > 0
                         && !truckOnBridge

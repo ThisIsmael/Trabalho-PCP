@@ -5,7 +5,7 @@ import java.util.Scanner;
 
 public class Main {
     static final int CARS_PER_DIRECTION = 50;
-    static final int TRUCKS_PER_DIRECTION = 10;
+    static final int TRUCKS_PER_DIRECTION = 5;
     static final int PART4_CARS_PER_DIRECTION = 60;   // n = 120 no total
     static final int PART4_TRUCKS_PER_DIRECTION = 5;  // m = 10 no total
     static final double CAR_CROSS_TIME = 5.0;

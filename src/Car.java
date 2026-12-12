@@ -18,7 +18,7 @@ final class Car extends Vehicle implements Runnable {
         try {
             clock.sleepUntil(arriveTime);
             bridge.enter(this);
-            clock.sleep(crossTime);
+            clock.sleep(bridge.crossingTime(this, crossTime));
             bridge.exit(this);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
